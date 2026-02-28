@@ -1,0 +1,104 @@
+const express = require('express');
+const fetch = require('node-fetch');
+const fs = require('fs');          // Built-in, for file caching
+const path = require('path');
+
+const app = express();
+
+app.use(express.static(__dirname)); // Serve index.html etc.
+
+const tickers = ["NVDA","AAPL","GOOGL","GOOG","MSFT","AMZN","META","AVGO","TSLA","BRK.B","WMT","LLY","JPM","XOM","V","JNJ","MU","MA","COST","ORCL","ABBV","NFLX","PG","HD","CVX","GE","BAC","KO","CAT","PLTR","AMD","CSCO","MRK","AMAT","LRCX","PM","RTX","UNH","GS","MS","WFC","MCD","TMUS","GEV","LIN","PEP","INTC","IBM","AXP","VZ","AMGN","ABT","KLAC","T","TMO","NEE","C","TXN","DIS","GILD","CRM","APH","TJX","ISRG","BA","ADI","BLK","DE","ANET","SCHW","UNP","PFE","UBER","HON","QCOM","LMT","DHR","LOW","SYK","APP","ETN","WELL","NEM","BX","COP","PLD","BKNG","CB","SPGI","GLW","ACN","PH","BMY","VRTX","MDT","PGR","COF","PANW","MCK","CEG","HCA","MO","CME","BSX","INTU","NOW","SBUX","CMCSA","SO","ADBE","HWM","NOC","TT","DUK","CVS","UPS","DELL","FCX","WM","GD","EQIX","WDC","SNDK","CRWD","ICE","NKE","STX","WMB","FDX","MAR","MRSH","AMT","SHW","JCI","MMM","ECL","ADP","PNC","USB","EMR","MCO","PWR","RCL","ITW","MNST","CDNS","BK","ABNB","CMI","CTAS","REGN","CRH","MSI","CL","CSX","SNPS","ORLY","MDLZ","KKR","SPG","SLB","DASH","CI","KMI","CVNA","TDG","COR","AEP","AON","HLT","GM","RSG","NSC","ELV","WBD","HOOD","LHX","TEL","TRV","EOG","ROST","PCAR","BKR","SRE","O","AZO","DLR","PSX","TFC","APD","VLO","APO","AJG","VST","FTNT","MPC","AFL","NXPI","F","ALL","MPWR","D","ZTS","AME","GWW","PSA","CAH","CTVA","CARR","URI","FAST","KEYS","OXY","IDXX","OKE","ADSK","XEL","TGT","TRGP","EXC","BDX","EW","FIX","EA","TER","NDAQ","CIEN","FANG","GRMN","ETR","CMG","HSY","MET","YUM","DHI","COIN","ROK","WAB","FITB","SYY","CCL","AXON","TKO","AIG","KR","PEG","CBRE","AMP","DAL","PYPL","ODFL","MSCI","PCG","VTR","KDP","MLM","EBAY","ED","NUE","VMC","MCHP","EL","DDOG","TTWO","CCI","HIG","NRG","GEHC","EQT","XYZ","LVS","WEC","LYV","RMD","KMB","ARES","CPRT","IR","KVUE","TPL","ROP","OTIS","STT","ACGL","WDAY","DG","UAL","A","PRU","HBAN","PAYX","FICO","CHTR","EXR","FISV","ADM","MTB","VICI","EME","IRM","IBKR","TDY","XYL","TPR","CBOE","WAT","AEE","ATO","CTSH","DTE","DOV","ULTA","IQV","RJF","HAL","FE","ROL","PPL","KHC","WTW","EIX","VRSK","ES","HPE","CNP","LEN","DXCM","STLD","BIIB","JBL","MTD","PPG","STZ","TSCO","HUBB","WRB","DVN","NTRS","AWK","Q","OMC","EXPE","PHM","FIS","ON","EXE","CFG","CINF","DLTR","EFX","AVB","CHD","STE","DRI","WSM","SW","EQR","BRO","LUV","VLTO","GIS","RF","SYF","FOXA","CMS","LH","BG","DGX","CTRA","FOX","IP","HUM","TSN","CPAY","L","NI","KEY","AMCR","LDOS","JBHT","CNC","DOW","CHRW","RL","LULU","BR","GPN","SBAC","FSLR","MRNA","IFF","ALB","NVR","VRSN","PFG","TROW","PKG","DD","INCY","SNA","LII","NTAP","SMCI","EXPD","EVRG","ZBH","MKC","CSGP","PTC","LNT","LYB","WST","FTV","BALL","WY","HII","HPQ","PODD","VTRS","TXT","ESS","HOLX","DECK","GPC","COO","NDSN","PNR","J","INVH","MAA","KIM","CDW","APTV","TRMB","IEX","CLX","FFIV","CF","TYL","PSKY","AVY","REG","MAS","AKAM","ERIE","HRL","HAS","NWS","ALLE","BEN","GEN","HST","ALGN","EG","DPZ","UDR","NWSA","SWK","BF.B","GNRC","BBY","SOLV","UHS","DOC","SJM","AES","PNW","JKHY","IVZ","GDDY","CPT","BLDR","TTD","GL","AIZ","NCLH","WYNN","IT","ZBRA","RVTY","AOS","APA","BAX","DVA","BXP","HSIC","FRT","MGM","ARE","TECH","CAG","TAP","SWKS","MOS","CRL","POOL","FDS","CPB","MOH","EPAM","MTCH","LW","PAYC"];
+
+// Cache file path (Glitch persists files in root or .data)
+const CACHE_FILE = path.join(__dirname, '.data', 'cache.json');
+const CACHE_DURATION = 300 * 1000; // 5 minutes in ms
+
+// Ensure .data folder exists
+if (!fs.existsSync(path.dirname(CACHE_FILE))) {
+  fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
+}
+
+async function getStockData(ticker) {
+  // (same as before - your original function)
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?range=2mo&interval=1d&includePrePost=false`;
+  const response = await fetch(url);
+  const data = await response.json();
+  const result = data.chart.result[0];
+  const quote = result.indicators.quote[0];
+  const closes = quote.close;
+  const highs = quote.high;
+  const lows = quote.low;
+  const volumes = quote.volume;
+  const len = closes.length;
+
+  const pastVolumes = volumes.slice(Math.max(0, len - 31), len - 1);
+  const avgVolume = pastVolumes.reduce((a, b) => a + b, 0) / pastVolumes.length || 0;
+  const currentVolume = volumes[len - 1] || 0;
+
+  const period = 10;
+  const smoothK = 3;
+  const recentHighs = highs.slice(-(period + smoothK - 1));
+  const recentLows = lows.slice(-(period + smoothK - 1));
+  const recentCloses = closes.slice(-(period + smoothK - 1));
+
+  let fastKs = [];
+  for (let i = 0; i < smoothK; i++) {
+    const start = recentHighs.length - period - i;
+    const h = Math.max(...recentHighs.slice(start, start + period));
+    const l = Math.min(...recentLows.slice(start, start + period));
+    const c = recentCloses[recentCloses.length - 1 - i];
+    const fastK = (h === l) ? 50 : 100 * (c - l) / (h - l);
+    fastKs.push(fastK);
+  }
+  const percentK = fastKs.reduce((a, b) => a + b, 0) / smoothK;
+
+  return {
+    ticker,
+    percentK: percentK.toFixed(2),
+    currentVolume: currentVolume.toLocaleString(),
+    avgVolume: avgVolume.toFixed(0).toLocaleString(),
+    meetsCriteria: percentK >= 32 && percentK <= 80 && currentVolume > avgVolume
+  };
+}
+
+async function computeWatchlist() {
+  const now = new Date();
+  const etHour = parseInt(now.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }));
+
+  if (etHour !== 15) {
+    return { message: 'Not in the last hour of NY trading (3-4 PM ET). Using last available data if cached.', stocks: [] };
+  }
+
+  const dataPromises = tickers.map(getStockData);
+  const stocks = await Promise.all(dataPromises);
+  const matching = stocks.filter(stock => stock.meetsCriteria);
+
+  return { message: 'Fresh data computed.', stocks: matching };
+}
+
+app.get('/api/watchlist', async (req, res) => {
+  try {
+    // Check for valid cache
+    if (fs.existsSync(CACHE_FILE)) {
+      const cacheData = fs.readFileSync(CACHE_FILE, 'utf8');
+      const cached = JSON.parse(cacheData);
+      if (Date.now() - cached.timestamp < CACHE_DURATION) {
+        return res.json({ ...cached.data, message: 'Served from cache (fast!)' });
+      }
+    }
+
+    // No fresh cache → compute
+    const freshData = await computeWatchlist();
+    const toCache = { timestamp: Date.now(), data: freshData };
+
+    // Save to file
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(toCache, null, 2));
+
+    res.json({ ...freshData, message: freshData.message + ' (and cached for next requests)' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Error loading data.', stocks: [] });
+  }
+});
+
+app.listen(3000, () => console.log('Server running'));
